@@ -136,9 +136,10 @@ function offsetForX(el, x, edge) {
   let best = 0;
   let bestDx = Infinity;
   if (edge === "first") {
+    const firstTop = measureCaret(el, 0).top;
     for (let i = 0; i <= len; i++) {
       const m = measureCaret(el, i);
-      if (m.top > 1) break; // left the first line
+      if (m.top > firstTop + 1) break; // left the first line
       const dx = Math.abs(m.left - x);
       if (dx < bestDx) {
         bestDx = dx;
@@ -214,7 +215,9 @@ function navKey(e, side, row, field, textOnly) {
     let place;
     if (field === "text") {
       const m = measureCaret(el, at);
-      if (dir < 0 && m.top > 1) return; // not on the first visual line yet
+      // compare against measured line tops, never 0: the marker is an inline
+      // span, so even the first line reports a half-leading offset
+      if (dir < 0 && m.top > measureCaret(el, 0).top + 1) return; // not on the first visual line yet
       if (dir > 0 && m.top < measureCaret(el, len).top - 1) return; // nor the last
       place = { at: "x", x: m.left, edge: dir < 0 ? "last" : "first" };
     }
