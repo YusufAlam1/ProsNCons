@@ -270,6 +270,10 @@ function WeightInput({ side, row, value, color, rule, onCommit, onKeyDownExtra, 
   );
 }
 
+// Holds the weight column's width while no weight box is shown (weights hidden,
+// or the composer idle), so the text never rewraps when weights toggle.
+const WeightSlot = () => <div aria-hidden style={{ flex: "none", width: WEIGHT_W }} />;
+
 // ── one committed reason: an always-editable line of the page ───────────────
 // Click anywhere in the text to edit (no mode switch); the grip in the left
 // gutter is the drag handle for the trash. A reason whose text is emptied is
@@ -350,7 +354,9 @@ function ReasonRow({ side, row, r, rule, hideWeights, dragging, onRowPointerDown
         }}
         style={inkTextarea(rule, shade(side, w))}
       />
-      {!hideWeights && (
+      {hideWeights ? (
+        <WeightSlot />
+      ) : (
         <WeightInput
           side={side}
           row={row}
@@ -525,7 +531,7 @@ export default function ReasonColumn({
               "--ph": accent.faint,
             }}
           />
-          {active && !hideWeights && (
+          {active && !hideWeights ? (
             <WeightInput
               side={side}
               row={reasons.length}
@@ -536,6 +542,8 @@ export default function ReasonColumn({
               onKeyDownExtra={onDraftKey}
               onBlurExtra={onDraftBlur}
             />
+          ) : (
+            <WeightSlot />
           )}
         </div>
       </div>
