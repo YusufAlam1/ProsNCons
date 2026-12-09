@@ -200,6 +200,10 @@ code {
   color: var(--ph, rgba(0, 0, 0, 0.28));
   font-style: italic;
 }
+/* the empty weight slot's "_" — same faint ink, upright */
+.composer input::placeholder {
+  color: var(--ph, rgba(0, 0, 0, 0.28));
+}
 
 /* ── margin tools: doodles living in the notebook margin ──────────────────
    Bare buttons — the rough-inked SVG glyph / switch IS the control; hover

@@ -19,6 +19,8 @@ const CROWDED_AT = 8;
 const FONT = 23;
 const DROP = 9;
 const WEIGHT_W = 30;
+// what a new reason weighs when the user doesn't type a weight
+const DEFAULT_WEIGHT = 5;
 
 // Grow a textarea to whole ruled lines. line-height IS the rule, so a filled
 // textarea is ~lines×rule tall — but browsers hand back a scrollHeight that's
@@ -231,12 +233,15 @@ function navKey(e, side, row, field, textOnly) {
 // Free-typed digits (a text input: number inputs don't support the selection
 // APIs the arrow-nav needs). Valid values commit the moment they're typed so
 // the scale reacts live; whatever half-typed state remains is normalized to
-// 1–10 on the way out.
-function WeightInput({ side, row, value, color, rule, onCommit, onKeyDownExtra, onBlurExtra }) {
-  const [s, setS] = useState(String(value));
+// 1–10 on the way out. A null value (the composer before any weight is typed)
+// shows a blank "_" slot and stays blank — the reason falls back to the
+// default weight when it's committed.
+const weightStr = (v) => (v == null ? "" : String(v));
+function WeightInput({ side, row, value, color, rule, placeholder, onCommit, onKeyDownExtra, onBlurExtra }) {
+  const [s, setS] = useState(weightStr(value));
   const focused = useRef(false);
   useEffect(() => {
-    if (!focused.current) setS(String(value));
+    if (!focused.current) setS(weightStr(value));
   }, [value]);
   return (
     <input
@@ -245,6 +250,7 @@ function WeightInput({ side, row, value, color, rule, onCommit, onKeyDownExtra, 
       maxLength={2}
       data-nav={`${side}:${row}:weight`}
       value={s}
+      placeholder={placeholder}
       onFocus={() => {
         focused.current = true;
       }}
@@ -260,9 +266,14 @@ function WeightInput({ side, row, value, color, rule, onCommit, onKeyDownExtra, 
       }}
       onBlur={(e) => {
         focused.current = false;
-        const n = clampWeight(parseInt(s, 10) || value);
-        setS(String(n));
-        onCommit(n);
+        const typed = parseInt(s, 10);
+        if (!typed && value == null) {
+          setS(""); // nothing chosen yet — leave the slot blank
+        } else {
+          const n = clampWeight(typed || value);
+          setS(String(n));
+          onCommit(n);
+        }
         onBlurExtra?.(e);
       }}
       style={inkWeight(rule, color)}
@@ -395,14 +406,18 @@ export default function ReasonColumn({
 
   // ── the composer (the "first empty line": click it to start writing) ──
   const [draft, setDraft] = useState("");
-  const [draftWeight, setDraftWeight] = useState(5);
+  // null = no weight typed yet: the box shows "_" and the reason gets the
+  // default on commit. Resets after every committed reason.
+  const [draftWeight, setDraftWeight] = useState(null);
+  const effWeight = draftWeight ?? DEFAULT_WEIGHT;
   const [active, setActive] = useState(false);
   const taRef = useRef(null);
 
   const commitDraft = () => {
     const t = draft.trim();
-    if (t) onAddReason(side, t, draftWeight);
+    if (t) onAddReason(side, t, effWeight);
     setDraft("");
+    setDraftWeight(null);
     // keep the caret on the now-next line, like typing in a document
     requestAnimationFrame(() => {
       autosize(taRef.current, rule);
@@ -449,8 +464,9 @@ export default function ReasonColumn({
     // moving between the textarea and its weight box isn't leaving the composer
     if (e.relatedTarget && e.currentTarget.parentNode.contains(e.relatedTarget)) return;
     const t = draft.trim();
-    if (t) onAddReason(side, t, draftWeight);
+    if (t) onAddReason(side, t, effWeight);
     setDraft("");
+    setDraftWeight(null);
     setActive(false);
   };
 
@@ -511,6 +527,7 @@ export default function ReasonColumn({
             flex: "1 0 auto",
             minHeight: rule,
             cursor: "text",
+            "--ph": accent.faint, // placeholder ink for both the text and the "_"
           }}
         >
           <textarea
@@ -527,8 +544,7 @@ export default function ReasonColumn({
             onKeyDown={onDraftKey}
             onBlur={onDraftBlur}
             style={{
-              ...inkTextarea(rule, shade(side, hideWeights ? 5 : draftWeight)),
-              "--ph": accent.faint,
+              ...inkTextarea(rule, shade(side, hideWeights ? DEFAULT_WEIGHT : effWeight)),
             }}
           />
           {active && !hideWeights ? (
@@ -536,8 +552,9 @@ export default function ReasonColumn({
               side={side}
               row={reasons.length}
               value={draftWeight}
-              color={shadeStroke(side, draftWeight)}
+              color={shadeStroke(side, effWeight)}
               rule={rule}
+              placeholder="_"
               onCommit={setDraftWeight}
               onKeyDownExtra={onDraftKey}
               onBlurExtra={onDraftBlur}
