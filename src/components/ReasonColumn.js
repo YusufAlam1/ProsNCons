@@ -232,8 +232,9 @@ function navKey(e, side, row, field, textOnly) {
 // ── the weight cell ─────────────────────────────────────────────────────────
 // Free-typed digits (a text input: number inputs don't support the selection
 // APIs the arrow-nav needs). Valid values commit the moment they're typed so
-// the scale reacts live; whatever half-typed state remains is normalized to
-// 1–10 on the way out. A null value (the composer before any weight is typed)
+// the scale reacts live, and anything over 10 is capped as it's typed so the
+// committed value always matches the box; a leftover blank or "0" falls back
+// on the way out. A null value (the composer before any weight is typed)
 // shows a blank "_" slot and stays blank — the reason falls back to the
 // default weight when it's committed.
 const weightStr = (v) => (v == null ? "" : String(v));
@@ -255,10 +256,16 @@ function WeightInput({ side, row, value, color, rule, placeholder, onCommit, onK
         focused.current = true;
       }}
       onChange={(e) => {
-        const str = e.currentTarget.value.replace(/\D/g, "");
+        let str = e.currentTarget.value.replace(/\D/g, "");
+        let n = parseInt(str, 10);
+        // cap while typing, not on blur: "15" must become 10 now, or the "1"
+        // committed on the first keystroke is what Enter/blur would save
+        if (n > 10) {
+          n = 10;
+          str = "10";
+        }
         setS(str);
-        const n = parseInt(str, 10);
-        if (n >= 1 && n <= 10) onCommit(n);
+        if (n >= 1) onCommit(n);
       }}
       onKeyDown={(e) => {
         onKeyDownExtra?.(e);
